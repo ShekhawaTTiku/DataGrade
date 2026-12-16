@@ -1,0 +1,111 @@
+# HTTP API for MVP v1.0.1
+
+The default base URL is `http://127.0.0.1:8000`. The running server exposes [interactive API documentation](http://127.0.0.1:8000/docs) and [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). Successful operations return HTTP 200 and JSON except the binary download. The upload uses multipart form data. Other POST bodies are JSON.
+
+## Health
+
+`GET /api/health` returns `status`, `gemini_configured`, `gemini_model`, `groq_configured` and `groq_model`. Configuration flags only check for a non-placeholder key. This request makes no provider calls.
+
+## Upload and worksheet selection
+
+- `POST /api/datasets/upload` accepts one file under the field `file`. Accepted extensions are CSV and XLSX. The default and maximum size is 52,428,800 bytes. For Excel the first nonempty worksheet is selected.
+- `POST /api/datasets/{dataset_id}/select-sheet` accepts a `sheet_name` string containing the exact worksheet name. It re-profiles the selected sheet and keeps the same dataset ID. Only Excel supports this call.
+
+Both return `DatasetUploadResponse`. It contains `dataset_id`, `filename`, `sheet_name`, `selected_sheet`, `available_sheets`, `warnings`, `row_count`, `col_count`, `overall_null_percentage`, `columns` and up to ten `preview_rows`. The sheet fields are null and the sheet list empty for CSV. A sheet entry includes name, row_count, col_count and is_empty. A column includes name, inferred_type, null_count, null_percentage, unique_count, unique_percentage, min_value and max_value. The preview and extrema stay local.
+
+## Plan a blueprint
+
+`POST /api/datasets/{dataset_id}/blueprint?use_cloud=false` always uses the local baseline. The query parameter defaults to true for API clients. When enabled, the server attempts Gemini, Groq and the baseline in order, subject to the privacy filter. Review headers and answers before allowing cloud requests.
+
+For the clean demo file this is a complete request.
+
+```json
+{
+  "business_domain": "Other",
+  "custom_business_domain": "Order fulfilment",
+  "business_purpose": "Check order tracking",
+  "primary_key_column": "id",
+  "date_column": "ordered",
+  "freshness": "historical",
+  "critical_rules_notes": null
+}
+```
+
+Domain and purpose are required, with maximum lengths of 120 and 1,000. Custom domain is optional up to 200 characters and used only with Other. Optional notes allow 2,000. Blank optional strings normalize to null. Key and date must refer to this profile. Supported freshness values are `1_day`, `7_days`, `30_days`, `90_days` and `historical`. Omitting a date forces historical. Unknown questionnaire fields are rejected.
+
+The response includes `blueprint_id`, `dataset_id`, `provider_used`, `model_used`, `fallback_triggered`, `fallback_reason`, `weights`, `overall_strategy`, `dimension_rationales` and `suggested_rules`. Provider values are `gemini`, `groq` and `default_fallback`. An explicit local plan uses `default_fallback` with `fallback_triggered = false`. An automatic switch records a reason. The weights object has exactly the six named dimensions. See [typed models](../backend/schemas.py).
+
+## Score and retrieve
+
+`POST /api/datasets/{dataset_id}/score` takes four fields. Copy `blueprint_id` from planning, supply the same `questionnaire`, copy or edit `weights`, and copy `suggested_rules` into `rules`. The weights must each be between 0 and 100 and total 100. Keep the three rule lists in full and in their original order. Only the `enabled` flags are editable.
+
+- `validity_checks` use id, enabled, column, expected_format and description.
+- `consistency_rules` use id, enabled, left_col, operator, right_col and description.
+- `accuracy_rules` use id, enabled, column, rule_type, min_val, max_val, allowed_values and description.
+
+Each submission creates a new run. `GET /api/datasets/{dataset_id}/runs/{run_id}` retrieves its stored result without scoring again. Both return the following data.
+
+| Fields | Meaning |
+|---|---|
+| `run_id`, `dataset_id`, `blueprint_id` | Identifiers needed for retrieval |
+| `overall_score`, `health_status`, `created_at` | Numeric result, band and UTC instant |
+| `provider_used`, `model_used` | Origin of the plan |
+| `dimensions` | Six entries with dimension, status, score, configured_weight, effective_weight, summary, checked_count, failed_count and issues |
+| `column_diagnostics` | Column name, inferred_type, null_percentage, unique_percentage, issue_count and issues |
+| `approved_config` | Full score request plus selected_sheet, filename, file_sha256, reference_utc, scoring_version and warnings. Null on earlier legacy runs. |
+
+A dimension status is `evaluated` or `not_applicable`. The latter carries a null score and zero effective weight. Each dimension issue has an optional column and a message. Each column diagnostic holds an array of message strings.
+
+## Clean and download
+
+Read `dimensions[].issues[].fix` on an original score. Each non-null suggestion has an opaque `id`, a `label`, `columns`, `affected_rows` and `can_remove_column`. The missing-key and missing-date warnings share the completeness finding. Old reports can lack suggestions. Score again to generate them.
+
+`POST /api/datasets/{dataset_id}/runs/{run_id}/clean` takes a nonempty list of actions for the original score. Use `remove_rows` for affected records or `remove_column` for an eligible incomplete column. To apply all fixes, send one action per eligible finding, omitting filters on dropped columns. Use returned IDs from the same run. For example, these two actions apply to the local sample scored with `order_id` as key.
+
+```json
+{
+  "actions": [
+    { "id": "missing:1", "action": "remove_rows" },
+    { "id": "duplicates", "action": "remove_rows" }
+  ]
+}
+```
+
+The response is a new `QualityReportResponse`. Its `approved_config.cleaning` includes `source_run_id`, `original_score`, `original_rows`, `original_columns`, `remaining_rows`, `remaining_columns`, `retained_rows_sha256`, `filename`, `changes` and `skipped_checks`. Each change includes its ID, action, label, actual rows removed and optional removed column. The approval’s top-level filename and SHA-256 still identify the source. Use the original run for another selection. No raw rows or client-provided rules enter the request.
+
+`GET /api/datasets/{dataset_id}/runs/{cleaned_run_id}/download` returns an attachment named `<original-stem>_cleaned<extension>` with `Cache-Control: no-store`. CSV uses UTF-8 with BOM and XLSX contains the selected sheet's values. Retrieval of a saved cleaned run uses the same JSON endpoint as other runs. Download replays the selection against the verified original even if the current worksheet has changed.
+
+Missing sources and mismatched dataset/run IDs return 404. Unverified approvals, changed files, cleaning a cleaned run, a stale sheet during cleaning or downloading an original run return 409. Unknown, conflicting, repeated or empty actions and selections leaving no populated data return 422.
+
+## Complete offline example
+
+Run this PowerShell example in the project root with a demo server running. It saves a new demo upload and report. It prints only the score and identifiers.
+
+```powershell
+$base = "http://127.0.0.1:8000/api/datasets"
+$source = (Resolve-Path -LiteralPath "datasets\demo_orders.csv").Path
+$profile = curl.exe --silent --show-error --fail --form "file=@$source" "$base/upload" | ConvertFrom-Json
+$root = "$base/$($profile.dataset_id)"
+$answers = @{business_domain="Other"; business_purpose="Check order tracking"; primary_key_column="id"}
+$plan = Invoke-RestMethod -Uri "$root/blueprint?use_cloud=false" -Method Post -ContentType "application/json" -Body ($answers | ConvertTo-Json)
+$approval = @{
+    blueprint_id = $plan.blueprint_id
+    weights = $plan.weights
+    rules = $plan.suggested_rules
+    questionnaire = $answers
+}
+$run = Invoke-RestMethod -Uri "$root/score" -Method Post -ContentType "application/json" -Body ($approval | ConvertTo-Json -Depth 12)
+Invoke-RestMethod -Uri "$root/runs/$($run.run_id)" | Select-Object run_id, dataset_id, overall_score
+```
+
+## Errors
+
+HTTP errors contain a `detail` string or validation list. Avoid logging entire validation bodies because invalid inputs can include questionnaire text.
+
+| HTTP | Recovery |
+|---:|---|
+| 400 | Supply a readable, populated CSV or XLSX. Check quoting, header-only input, encrypted workbooks or an empty worksheet. |
+| 404 | Check dataset, worksheet, blueprint, run and file existence. Re-upload if the stored source is unavailable. |
+| 409 | Refresh a stale profile, upload the original again or generate a new blueprint after a context or worksheet change. |
+| 413 | Reduce the file or split the workbook. Expanded XLSX content over 512 MiB is rejected. |
+| 422 | Correct invalid input, field names, total weight or altered rule definitions. |
