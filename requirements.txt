@@ -1,0 +1,30 @@
+# DataGrade — Python Dependencies (Python 3.11+)
+# Install from the DataGrade root directory:
+#   py -3.11 -m pip install -r requirements.txt
+# (or: python -m pip install -r requirements.txt)
+
+# Web Framework & ASGI Server
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+python-multipart>=0.0.9,<1.0.0
+
+# Configuration & Schema Validation
+pydantic>=2.7.0,<3.0.0
+pydantic-settings>=2.3.0,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+
+# Local Persistence
+sqlalchemy>=2.0.30,<2.1.0
+
+# Dataset Profiling, Scoring & Export
+pandas>=2.2.0,<3.1.0
+numpy>=1.26.0,<3.0.0
+openpyxl>=3.1.2,<4.0.0
+defusedxml>=0.7.1,<1.0.0
+
+# Optional Cloud Blueprint Planners (not required for Local mode)
+google-genai>=2.25.0,<3.0.0
+groq>=1.7.0,<2.0.0
+
+# HTTP Client (also required by FastAPI TestClient)
+httpx>=0.28.0,<1.0.0
