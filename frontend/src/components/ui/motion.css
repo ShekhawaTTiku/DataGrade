@@ -1,0 +1,99 @@
+/* M1, M5 and M7 use the Web Animations API for a single data arrival. */
+.scan-box { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scan-box rect { opacity: 0; transform-origin: 0 0; }
+[data-scanning] .example-grid .flag { transform: scale(0); }
+[data-resolved] { position: relative; }
+[data-resolved]::after {
+  content: "";
+  position: absolute;
+  left: 1ch;
+  top: 0;
+  border-top: 10px solid var(--red);
+  border-left: 10px solid transparent;
+  transform: scale(0);
+  transform-origin: right top;
+}
+.final-score::before, .final-score::after { transform-origin: left center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* M2 */
+  @media (hover: hover) and (pointer: fine) {
+    .dropzone { transition: background-color var(--control) var(--ease-out); }
+    .example-sheet { transition: opacity var(--state) var(--ease-out), transform var(--state) var(--ease-out); }
+    .dropzone.dragging .example-sheet { opacity: .35; transform: translateY(6px); }
+  }
+
+  /* Shared snapshots are limited to the named item. Keep the shell interactive. */
+  :root[data-motion] { view-transition-name: none; }
+  ::view-transition { pointer-events: none; }
+  :root[data-motion=m3] :is(.incoming,.profile-page) .file-context { view-transition-name: file; }
+  ::view-transition-group(file), ::view-transition-group(original) {
+    animation-duration: var(--shift);
+    animation-timing-function: var(--ease-in-out);
+  }
+  :root[data-motion=m4] .step-content { view-transition-name: column; }
+  :root[data-motion=m4] .file-context { view-transition-name: context; }
+  :root[data-motion=m4] { --in-x: 12px; --out-x: -12px; }
+  :root[data-back] { --in-x: -12px; --out-x: 12px; }
+  ::view-transition-group(column), ::view-transition-group(context),
+  ::view-transition-new(context) { animation: none; }
+  ::view-transition-old(context) { display: none; }
+  ::view-transition-old(column) { animation: step-out 120ms var(--ease-out) both; }
+  ::view-transition-new(column) { animation: step-in var(--state) var(--ease-out) both; }
+  :root[data-motion=m7] :is(.score-value:not(.final-score) .numeral,.original-score .data) {
+    view-transition-name: original;
+  }
+  :root[data-motion=m7] .final-score .numeral { view-transition-name: result; }
+  ::view-transition-group(result) { animation: none; }
+  ::view-transition-new(result) { animation: new-score var(--shift) var(--ease-out) both; }
+
+  /* M6 */
+  .fix-row .strike { transition: background-size 120ms var(--ease-out); }
+  .fix-row.chosen .strike { transition-duration: 180ms; }
+
+  /* M9. Unsupported browsers retain the native open/closed states. */
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .disclosure::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--state) var(--ease-out), content-visibility var(--state) allow-discrete;
+    }
+    .disclosure[open]::details-content { block-size: auto; }
+    .disclosure > summary > svg { transition: transform var(--control) var(--ease-out); }
+  }
+  /* M10 */
+  .busy-line::after { animation: request 1.1s linear 250ms infinite both; }
+  /* M11 */
+  .button {
+    transition: transform 90ms var(--ease-out), background-color var(--control) var(--ease-out),
+      color var(--control) var(--ease-out), text-decoration-thickness var(--control) var(--ease-out);
+  }
+  .button:active:enabled { transform: translateY(1px); }
+  /* Keep the row-sized hit area anchored while pressing its link. */
+  .sample-open .button:active:enabled { transform: none; }
+  .sample-open .button span { transition: transform 90ms var(--ease-out); }
+  .sample-open .button:active:enabled span { transform: translateY(1px); }
+  .help-dialog {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out),
+      overlay 120ms allow-discrete, display 120ms allow-discrete;
+  }
+  .help-dialog[open] { opacity: 1; transform: none; transition-duration: 180ms; }
+  .help-dialog::backdrop {
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out), overlay 120ms allow-discrete, display 120ms allow-discrete;
+  }
+  .help-dialog[open]::backdrop { opacity: 1; transition-duration: var(--control); }
+  @starting-style {
+    .help-dialog[open] { opacity: 0; transform: translateY(8px); }
+    .help-dialog[open]::backdrop { opacity: 0; }
+  }
+}
+@keyframes step-in { from { opacity: 0; transform: translateX(var(--in-x)); } }
+@keyframes step-out { to { opacity: 0; transform: translateX(var(--out-x)); } }
+@keyframes new-score { from { opacity: 0; } }
+@keyframes request { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .busy-line::after { opacity: .4; } }
+@media (forced-colors: active) { .busy-line::after { forced-color-adjust: none; background: CanvasText; } }

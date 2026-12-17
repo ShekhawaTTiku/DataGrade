@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fontsource's standard Latin file includes both the width and weight axes. */
+@font-face {
+  font-family: "Archivo Variable";
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
+:root {
+  --ink: #12281F;
+  --ink-2: #3A4A41;
+  --muted: #55645B;
+  --paper: #F3F4F1;
+  --sheet: #FFFFFF;
+  --wash: #E9ECE7;
+  --rule: #D3D8D1;
+  --edge: #78857D;
+  --red: #C8321E;
+  --red-wash: #FBE9E5;
+  --green: #0E6B3F;
+  --mark: #FFE066;
+  --mark-wash: #FFF4BD;
+  --ink-hover: #2A3B32;
+  --font-ui: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --detail: .875rem;
+  --small-data: .8125rem;
+  --radius-none: 0;
+  --radius-control: 4px;
+  --radius-dialog: 8px;
+  --shadow-dialog: 0 20px 80px #12281F33;
+  --backdrop: #12281F99;
+  --xs: 4px;
+  --sm: 8px;
+  --gap: 12px;
+  --md: 16px;
+  --lg: 24px;
+  --xl: 32px;
+  --section: 48px;
+  --chapter: 96px;
+  --control: 160ms;
+  --state: 220ms;
+  --shift: 320ms;
+  --fill: 700ms;
+  --ease-out: cubic-bezier(.2,.75,.25,1);
+  --ease-in-out: cubic-bezier(.65,0,.35,1);
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+  text-underline-offset: .22em;
+  scrollbar-color: var(--edge) var(--wash);
+  line-height: 1.55;
+}
+body { overflow-wrap: anywhere; }
+#root { container: app / inline-size; }
+::selection { background: var(--mark); color: var(--ink); }
+:where(button, input, textarea, select, fieldset, main, section, label, div, figure, aside) { min-width: 0; }
+button, input, select, textarea { max-width: 100%; }
+button, select, summary, input:is([type=checkbox],[type=radio],[type=range]), label:has(input:is([type=checkbox],[type=radio])) { cursor: pointer; }
+:disabled, label:has(:disabled) { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+:where(:focus, [id]) { scroll-margin-block: 72px 112px; }
+:where(td, th, [data-bounded]) :focus-visible, [data-bounded]:focus-visible { outline-offset: -3px; }
+:where(input, select, textarea) { accent-color: var(--ink); caret-color: var(--ink); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input:is([type=checkbox],[type=radio]) { width: 18px; height: 18px; flex: none; }
+input[type=range] { min-height: 44px; width: 100%; }
+svg { flex: none; }
+.lucide { stroke-width: 2; }
+:is(h1,h2,h3,h4) { text-wrap: balance; }
+p { max-width: 68ch; text-wrap: pretty; }
+strong, b, th, h4 { font-weight: 600; }
+h1, h2, .heading {
+  font-size: clamp(1.625rem, 1.2rem + 1.6cqi, 2.5rem);
+  font-weight: 650;
+  font-stretch: 104%;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+h3, .title {
+  font-size: 1.25rem;
+  font-weight: 620;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+}
+.display {
+  font-size: clamp(2.25rem, 1.5rem + 3.2cqi, 4rem);
+  font-weight: 650;
+  font-stretch: 108%;
+  line-height: 1.02;
+  letter-spacing: -.035em;
+}
+.numeral {
+  font-size: clamp(3.5rem, 22cqi, 10rem);
+  font-weight: 600;
+  font-stretch: 122%;
+  font-variant-numeric: tabular-nums;
+  line-height: .9;
+  letter-spacing: -.04em;
+  white-space: nowrap;
+}
+.detail { color: var(--muted); font-size: var(--detail); line-height: 1.5; }
+.data, .number, code, input[type=number] {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--detail);
+  line-height: 1.45;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.data strong, .number strong, strong:is(.data,.number), th.data { font-weight: 500; }
+.number { text-align: right; white-space: nowrap; }
+.data-sm { font: 400 var(--small-data)/1.4 var(--font-data); letter-spacing: 0; }
+
+.container-page {
+  --gutter: clamp(16px, 4cqi, 48px);
+  width: min(70rem, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.workspace { padding-block: var(--xl) var(--chapter); }
+.flow > * + * { margin-block-start: var(--flow, var(--md)); }
+.split, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sm) var(--lg); }
+.split { justify-content: space-between; }
+.split > *, .actions > * { min-width: 0; }
+.grid-page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--lg); }
+.grid-page > * { grid-column: 1 / -1; }
+.grid-page > .rail { grid-column: span 4; align-self: start; }
+.grid-page > .work { grid-column: span 8; }
+.chapter { border-top: 1px solid var(--rule); padding-top: var(--xl); margin-top: var(--chapter); }
+.section { margin-top: var(--section); }
+@container app (width < 64rem) {
+  .grid-page { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .grid-page > :is(.rail, .work) { grid-column: 1 / -1; }
+}
+@container app (width < 44rem) {
+  .grid-page { grid-template-columns: minmax(0, 1fr); }
+  .workspace { padding-block: var(--lg) var(--section); }
+  .chapter { margin-top: var(--section); padding-top: var(--lg); }
+  .section { margin-top: var(--xl); }
+}
+@container app (width < 23rem) {
+  /* Fit a six-character score with 200% type at the smallest width. */
+  .numeral { font-size: min(22cqi, 10rem); }
+}
+@media (height > 520px) {
+  @container app (width >= 64rem) {
+    .rail { position: sticky; top: 72px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, *::backdrop, *::details-content {
+    transition: none !important;
+    animation: none !important;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}

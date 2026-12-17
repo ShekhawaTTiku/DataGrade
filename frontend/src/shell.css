@@ -1,0 +1,78 @@
+.skip-link {
+  position: fixed;
+  z-index: 10;
+  left: var(--md);
+  top: var(--sm);
+  padding: var(--gap) var(--md);
+  background: var(--ink);
+  color: var(--sheet);
+  text-decoration: underline;
+}
+.skip-link:not(:focus) { transform: translateY(-150%); }
+.app-header { min-height: 56px; gap: var(--xs) var(--md); }
+.brand, .tools { display: flex; gap: var(--sm); align-items: center; }
+.brand { font-size: 1.5rem; font-weight: 700; line-height: 1; letter-spacing: -.035em; }
+.brand img { width: 32px; }
+.tools { gap: var(--lg); }
+.connection { white-space: nowrap; }
+.connection.cloud { color: var(--ink); background: var(--mark); padding-inline: var(--xs); }
+.privacy-value { display: inline-flex; gap: var(--sm); align-items: center; }
+.privacy-value > span { width: 16px; text-align: center; }
+.definitions th:first-child { width: 22%; }
+.help-steps { padding-left: var(--lg); list-style: decimal; }
+.help-steps li + li { margin-top: var(--sm); }
+.help-dialog .ledger { font-size: var(--detail); }
+.help-dialog .ledger :is(th,td) { padding: var(--sm); }
+.file-heading, .file-heading .alert, .workspace > .alert { margin-bottom: var(--md); }
+.file-heading .alert { margin-top: var(--md); }
+.filters {
+  display: flex;
+  gap: var(--gap) var(--lg);
+  align-items: end;
+  flex-wrap: wrap;
+  margin-block: var(--lg) var(--md);
+  font-size: var(--detail);
+}
+.filters .field { width: min(18rem,100%); font-weight: 600; }
+.filter-results { margin-left: auto; display: flex; align-items: center; min-height: 44px; flex-wrap: wrap; gap: var(--md); }
+.filter-results:has(.button) { color: var(--ink); }
+.list-toggle { margin-bottom: var(--sm); }
+.step-actions { margin-top: var(--lg); border-top: 1px solid var(--rule); padding-top: var(--md); }
+@container app (width < 64rem) {
+  .filters { gap: var(--sm) var(--md); }
+  .filters .field { width: min(15rem,100%); }
+  .fixes .action-dock { border-top: 1px solid var(--edge); }
+}
+@container app (width < 44rem) {
+  .brand { font-size: 1.25rem; }
+  .brand img { width: 26px; }
+  .tools { gap: var(--gap); }
+  .filters { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; margin-block: var(--md) var(--sm); }
+  .filters .field { width: 100%; }
+  .filter-results { min-height: 0; margin: 0; justify-content: space-between; }
+  .action-dock {
+    padding-block: var(--sm) max(var(--sm),env(safe-area-inset-bottom));
+    background: var(--paper);
+    justify-content: space-between;
+    z-index: 3;
+  }
+  .action-dock .button-primary { flex-grow: 1; }
+  .fixes .action-dock { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--xs) var(--sm); }
+  .action-dock #fix-reason { grid-column: 1/-1; }
+}
+@container app (width < 23rem) {
+  .brand span { display: none; }
+  .app-header { gap: var(--xs); }
+  .tools { gap: var(--sm); }
+  .fixes .action-dock { display: flex; }
+}
+@media (height > 520px) {
+  @container app (23rem <= width < 44rem) {
+    /* Long edits keep the action at hand. Form fields and filters need the full viewport. */
+    .blueprint .action-dock, .fixes .action-dock { position: sticky; bottom: 0; }
+    .blueprint:has(input:focus) .action-dock { position: static; }
+  }
+}
+@media (height < 740px) {
+  .rail:has(.alert) { position: static; }
+}

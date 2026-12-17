@@ -1,0 +1,41 @@
+.flag {
+  display: inline-block;
+  position: relative;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  vertical-align: top;
+  margin-inline-start: var(--xs);
+  transform-origin: right top;
+}
+.flag::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-block-start: 10px solid var(--red);
+  border-inline-start: 10px solid transparent;
+}
+.hatch { position: relative; isolation: isolate; }
+.hatch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--rule);
+  mask: url("./hatch.svg") repeat;
+}
+.double-rule { border-block-start: 3px double currentColor; }
+.strike {
+  background: url("./strike.svg") left center / 0 1.5px no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.chosen .strike, .strike.done { background-size: 100% 1.5px; }
+@media (forced-colors: active) {
+  .flag::before { border-block-start-color: CanvasText; forced-color-adjust: none; }
+  .hatch::before { background: GrayText; forced-color-adjust: none; }
+}
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  .chosen .strike, .strike.done { background: none; text-decoration: line-through; }
+}

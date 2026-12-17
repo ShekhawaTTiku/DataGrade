@@ -1,0 +1,5 @@
+.specimens .numeral { font-stretch: inherit; font-weight: inherit; width: fit-content; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--gap); }
+.swatches li { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; }
+.swatches span { width: 44px; height: 44px; border: 1px solid var(--edge); }
+.measure { height: 12px; background: var(--ink); }

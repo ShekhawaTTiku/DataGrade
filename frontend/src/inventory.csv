@@ -1,0 +1,13 @@
+sku,product,category,units_in_stock,reorder_level,price
+DG-001,Sketchbook,Paper,24,10,8.00
+DG-002,Roller pen,Writing,64,20,1.80
+DG-003,Letter tray,Storage,8,6,12.50
+DG-004,Paper clips,Accessories,120,30,2.00
+DG-005,Desk pad,Paper,17,12,6.25
+DG-006,Highlighters,Writing,22,12,3.10
+DG-007,Document box,Storage,12,6,9.00
+DG-008,Sticky tabs,Accessories,42,20,2.80
+DG-009,Notepad,Paper,88,25,4.30
+DG-010,Graphite pencils,Writing,104,30,1.10
+DG-011,Magazine file,Storage,18,8,7.20
+DG-012,Binder clips,Accessories,36,12,2.50
