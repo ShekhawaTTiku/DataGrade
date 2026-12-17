@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+
+test("a dropped connection brings the error into view and preserves a retry on a phone", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const button = (name:RegExp) => page.getByRole("button",{name});
+  const retry = async (url:string, action:RegExp) => {
+    await page.route("**/" + url, route=>route.abort("failed"), {times:1});
+    await button(action).click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText(/connection to the server/);
+    await expect(alert).toBeFocused();
+    await expect(alert).toBeInViewport({ratio:1});
+    await expect(button(action)).toBeEnabled();
+  };
+  await page.goto("/");
+  await button(/Sales orders/).click();
+  await button(/Continue to context/).click();
+  await page.locator("#ctx-domain").selectOption("Sales / CRM");
+  await page.locator("#ctx-purpose").fill("Check order tracking");
+  await page.locator(".optional summary").click();
+  await page.locator("#ctx-pk").selectOption("order_id");
+  await retry("blueprint*",/Generate local/);
+  await button(/Generate local/).click();
+  await retry("score",/Run quality checks/);
+  await button(/Run quality checks/).click();
+  await button(/Review fixes/).click();
+  const last = page.locator(".fix-list input").last();
+  await last.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(button(/Clean and re-score/)).toBeFocused();
+  await retry("clean",/Clean and re-score/);
+  await expect(last).toBeChecked();
+  await button(/Clean and re-score/).click();
+  await button(/Review changes/).click();
+  await retry("download",/Download cleaned dataset/);
+  await expect(page.locator(".original-score")).toContainText("96.89");
+  const [file] = await Promise.all([page.waitForEvent("download"),button(/Download cleaned dataset/).click()]);
+  expect(await file.failure()).toBeNull();
+});
