@@ -1,0 +1,105 @@
+.context, .weights { margin-top: var(--lg); }
+.context .rail { padding-right: var(--lg); }
+.context .rail p { color: var(--ink-2); }
+.context .rail h2 { margin-bottom: var(--sm); }
+.plan-mode { margin-top: var(--xl); }
+.plan-mode legend { padding-bottom: var(--sm); }
+.plan-mode #mode-hint { margin-top: var(--sm); }
+.plan-mode .check-label:has(:checked) { font-weight: 600; }
+.planner-data { font-size: var(--detail); line-height: 1.5; margin-top: var(--sm); }
+.planner-data tr > :is(td,th) { padding: var(--gap); vertical-align: top; }
+.planner-data th { width: 29%; }
+.questions > .split { padding-bottom: var(--md); border-bottom: 2px solid var(--ink); }
+.question { display: grid; align-items: baseline; gap: var(--md); grid-template-columns: 1.25rem minmax(0,1fr); padding: var(--md) var(--lg); background: var(--sheet); }
+.question > .data { font-weight: 500; color: var(--muted); }
+.question + .question { border-top: 1px solid var(--rule); }
+.optional { margin-top: var(--lg); }
+.optional .disclosure-body { padding-block: 0; }
+.optional-summary { padding-left: 26px; }
+.optional[open] > summary { border-bottom: 2px solid var(--ink); }
+.optional > [aria-disabled=true] { color: var(--muted); cursor: not-allowed; }
+.context-form > [role=status], .context-form > .alert, .blueprint > .alert { margin-top: var(--md); }
+select:disabled { opacity: 1; color: var(--muted); background-color: var(--wash); }
+.provenance { margin-top: var(--gap); }
+.provenance .data { margin-left: var(--gap); }
+.strategy { margin-top: var(--xs); color: var(--ink-2); max-width: 60ch; }
+.weight-bar { display: flex; gap: 2px; width: 100%; margin-top: var(--gap); }
+.weight-part { flex-basis: 0; min-width: 3px; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--xs); align-content: end; }
+/* Contain the caption alone. Containing the whole segment can collapse the
+   sibling ink and hatch during a full-page Chrome capture. */
+.weight-caption { container: caption / inline-size; font-size: var(--detail); font-weight: 600; }
+.weight-caption > span { white-space: nowrap; display: block; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+/* This is a fit check for a single editable segment, independent of page width.
+   Never clip a percentage into a different value. The ledger always has every label. */
+@container caption (inline-size < 4rem) { .weight-caption > span { display: none; } }
+.weight-fill { height: 16px; background: var(--ink); }
+.weight-fill.hatch { background: var(--sheet); border: 1px solid var(--edge); }
+.weight-fill.hatch::before { background: var(--edge); }
+.weight-note { margin-block: var(--sm) var(--md); }
+.weight-ledger thead th:nth-child(2) { width: 27%; }
+.weight-ledger thead th:nth-child(3) { width: 9.75rem; }
+.weight-ledger thead th:nth-child(4) { width: 9rem; }
+.weight-row > :is(td,th) { padding-block: var(--sm); }
+.weight-row th { font-size: 1rem; }
+.weight-row th p { font-weight: 400; }
+.percent { display: flex; gap: var(--xs); align-items: center; justify-content: end; }
+.percent input { width: 6.5rem; padding-inline: var(--sm); }
+.weight-total > p, .weight-total .number { font-weight: 500; }
+.weight-total .detail { color: var(--ink); font-weight: 400; }
+.weight-ledger:has(#weight-reason) tfoot { background: var(--mark-wash); }
+.rules { margin-top: var(--lg); }
+.rules > summary { min-height: 56px; }
+.rule-count { margin-inline-start: auto; font-weight: 400; }
+.rule-ledger { margin-top: var(--gap); font-size: var(--detail); }
+.rule-ledger thead th:first-child { width: 6rem; }
+.rule-ledger thead th:nth-child(2) { width: 25%; }
+.rule-ledger thead th:last-child { width: 9rem; }
+.rule-ledger .check-label { min-width: 44px; justify-content: center; }
+.rule-test { display: block; }
+@container app (width < 64rem) {
+  .context .rail { padding: 0; }
+  .plan-mode { margin-top: var(--md); }
+  .plan-mode .check-label { display: inline-flex; margin-inline-end: var(--md); }
+  .weight-caption .weight-name { display: none; }
+  .weight-ledger :is(th,td) { padding-inline: var(--sm); }
+  .weight-ledger thead th:nth-child(2) { width: 20%; }
+  .weight-ledger thead th:nth-child(3) { width: 8.5rem; }
+  .weight-ledger thead th:nth-child(4) { width: 7.25rem; }
+  .weight-total .actions { justify-content: space-between; }
+}
+@container app (width < 44rem) {
+  .context .rail, .question .flow { --flow: var(--sm); }
+  .plan-mode .check-label { display: flex; margin: 0; }
+  .context .planner-data th { width: 100%; }
+  .context .planner-data tr > * { padding: 0; }
+  .question { padding: var(--md); gap: var(--sm); grid-template-columns: 1rem minmax(0,1fr); }
+  .questions > .split { gap: var(--xs); }
+  .weight-bar { margin-top: var(--sm); }
+  .weight-caption { display: none; }
+  .weight-ledger .weight-row { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .weight-ledger .weight-row th, .weight-ledger .weight-row td:last-child { grid-column: 1/-1; }
+  .weight-ledger .weight-row td { align-items: center; }
+  .weight-ledger .weight-row td:nth-child(3)::before { display: none; }
+  .weight-row .percent { font-size: var(--detail); }
+  .weight-total .actions { align-items: start; }
+  .rule-ledger .check-label { justify-content: flex-end; }
+  .rules > summary { flex-wrap: wrap; }
+  .rules .rule-count { max-width: 100%; }
+  .step-actions { display: contents; }
+  .step-actions > .button { margin-block: var(--md); }
+  .step-actions .action-dock { border-top: 1px solid var(--edge); }
+  .blueprint .action-dock > .detail { display: none; }
+}
+@container app (width < 23rem) {
+  .question { padding: var(--gap); }
+  .weight-ledger .weight-row { grid-template-columns: minmax(0,1fr); }
+  .weight-ledger .weight-row td:nth-child(3)::before { display: block; }
+}
+@media (height < 800px) {
+  .context .rail:has(.planner-data) { position: static; }
+  .weight-row > :is(th,td) { padding-block: var(--xs); }
+}
+@media (forced-colors: active) {
+  .weight-fill { forced-color-adjust: none; background-color: CanvasText; }
+  .weight-fill.hatch { background-color: Canvas; }
+}

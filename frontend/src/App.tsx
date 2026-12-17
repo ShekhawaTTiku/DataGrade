@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "./components/ui/Button";
+import { Alert, Dialog } from "./components/ui/Controls";
+import { FileContext } from "./components/ui/FileContext";
+import { StepBar, STEPS } from "./components/ui/StepBar";
+import { travel } from "./components/ui/motion";
+import { HelpContent } from "./components/Method";
+import "./components/ui/ui.css";
+import "./components/results.css";
+import "./components/planning.css";
+import "./components/upload.css";
+import "./shell.css";
+import mark from "./datagrade.svg";
+import { fetchHealth, generateBlueprint, runQualityScore, selectDatasetSheet, uploadDataset } from "./api";
+import BlueprintStep from "./components/BlueprintStep";
+import ContextStep from "./components/ContextStep";
+import DashboardStep from "./components/DashboardStep";
+import UploadStep from "./components/UploadStep";
+import type {
+  BlueprintResponse,
+  ContextQuestionnaire,
+  DatasetUploadResponse,
+  DimensionWeights,
+  HealthResponse,
+  QualityReportResponse,
+  SuggestedRules,
+} from "./types";
+
+const INITIAL_QUESTIONNAIRE: ContextQuestionnaire = {
+  business_domain: "",
+  custom_business_domain: null,
+  business_purpose: "",
+  primary_key_column: null,
+  date_column: null,
+  freshness: "historical",
+  critical_rules_notes: null,
+};
+
+export default function App() {
+  const [step, setStep] = useState<number>(1);
+  const navigate = (next: number) => {
+    if (step !== next) void travel("m4", () => setStep(next), next < step);
+  };
+  const [maxReachedStep, setMaxReachedStep] = useState<number>(1);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
+
+  const [dataset, setDataset] = useState<DatasetUploadResponse | null>(null);
+  const [questionnaire, setQuestionnaire] = useState<ContextQuestionnaire>(INITIAL_QUESTIONNAIRE);
+  const [useCloud, setUseCloud] = useState(false);
+  const [plannedContext, setPlannedContext] = useState<string | null>(null);
+  const [blueprint, setBlueprint] = useState<BlueprintResponse | null>(null);
+  const [editedWeights, setEditedWeights] = useState<DimensionWeights | null>(null);
+  const [editedRules, setEditedRules] = useState<SuggestedRules | null>(null);
+  const [report, setOriginal] = useState<QualityReportResponse | null>(null);
+  const [cleaned, setCleaned] = useState<QualityReportResponse | null>(null);
+  const [isCleaning, setIsCleaning] = useState(false);
+  const setReport = (next: QualityReportResponse | null) => {
+    setOriginal(next);
+    setCleaned(null);
+  };
+
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSwitchingSheet, setIsSwitchingSheet] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [isScoring, setIsScoring] = useState(false);
+  const [scoreError, setScoreError] = useState<string | null>(null);
+
+  const workspace = useRef<HTMLElement>(null);
+  const previousPage = useRef({ step, dataset });
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (previousPage.current.step === step && previousPage.current.dataset === dataset) return;
+    previousPage.current = { step, dataset };
+    workspace.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [step, dataset]);
+
+  useEffect(() => {
+    const page = step === 1 && dataset ? "Dataset profile" : STEPS[step - 1].title;
+    document.title = `${page} | DataGrade`;
+  }, [step, dataset]);
+
+  useEffect(() => {
+    let active = true;
+    fetchHealth()
+      .then((res) => {
+        if (active) {
+          setHealth(res);
+          setHealthError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setHealthError(err instanceof Error ? err.message : "Backend unreachable");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyNewProfileState = (res: DatasetUploadResponse) => {
+    setDataset(res);
+    setUseCloud(false);
+    setMaxReachedStep(1);
+    setStep(1);
+    setBlueprint(null);
+    setEditedWeights(null);
+    setEditedRules(null);
+    setReport(null);
+
+    setPlannedContext(null);
+    setQuestionnaire(INITIAL_QUESTIONNAIRE);
+  };
+
+  const handleUpload = async (file: File) => {
+    setUploadError(null);
+    setPlanError(null);
+    setScoreError(null);
+    setIsUploading(true);
+    try {
+      const res = await uploadDataset(file);
+      if (dataset) applyNewProfileState(res);
+      else await travel("m3", () => {
+        applyNewProfileState(res);
+        setIsUploading(false);
+      });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload file.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleSelectSheet = async (sheetName: string) => {
+    if (!dataset) return;
+    setUploadError(null);
+    setPlanError(null);
+    setScoreError(null);
+    setIsSwitchingSheet(true);
+    try {
+      const res = await selectDatasetSheet(dataset.dataset_id, sheetName);
+      applyNewProfileState(res);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Failed to switch worksheet.");
+    } finally {
+      setIsSwitchingSheet(false);
+    }
+  };
+
+  const getNormalizedQuestionnaire = (): ContextQuestionnaire => ({
+    ...questionnaire,
+    business_purpose: questionnaire.business_purpose.trim(),
+    critical_rules_notes: questionnaire.critical_rules_notes?.trim() || null,
+    custom_business_domain:
+      questionnaire.business_domain === "Other" && questionnaire.custom_business_domain?.trim()
+        ? questionnaire.custom_business_domain.trim()
+        : null,
+  });
+
+  const cloudAvailable = Boolean(health?.gemini_configured || health?.groq_configured);
+  const cloudEnabled = cloudAvailable && useCloud;
+  const contextKey = JSON.stringify([getNormalizedQuestionnaire(), cloudEnabled]);
+  const planMatches = contextKey === plannedContext;
+
+  const invalidateReport = () => {
+    setReport(null);
+    setScoreError(null);
+    setMaxReachedStep(3);
+  };
+
+  const handleGenerateBlueprint = async () => {
+    if (!dataset) return;
+    setPlanError(null);
+    setScoreError(null);
+    setIsPlanning(true);
+    try {
+      const res = cloudEnabled
+        ? await generateBlueprint(dataset.dataset_id, getNormalizedQuestionnaire())
+        : await generateBlueprint(dataset.dataset_id, getNormalizedQuestionnaire(), false);
+      setPlannedContext(contextKey);
+      setBlueprint(res);
+      setEditedWeights({ ...res.weights });
+      setEditedRules({
+        validity_checks: res.suggested_rules.validity_checks.map((r) => ({ ...r })),
+        consistency_rules: res.suggested_rules.consistency_rules.map((r) => ({ ...r })),
+        accuracy_rules: res.suggested_rules.accuracy_rules.map((r) => ({ ...r })),
+      });
+      setReport(null);
+      setMaxReachedStep(3);
+      await travel("m4", () => setStep(3));
+    } catch (err) {
+      setPlanError(err instanceof Error ? err.message : "Failed to generate scoring blueprint.");
+    } finally {
+      setIsPlanning(false);
+    }
+  };
+
+  const handleRunScore = async () => {
+    if (!dataset || !blueprint || !editedWeights || !editedRules || !planMatches) return;
+    setScoreError(null);
+    setIsScoring(true);
+    try {
+      const res = await runQualityScore(dataset.dataset_id, {
+        blueprint_id: blueprint.blueprint_id,
+        weights: editedWeights,
+        rules: editedRules,
+        questionnaire: getNormalizedQuestionnaire(),
+      });
+      setReport(res);
+      setMaxReachedStep((prev) => Math.max(prev, 4));
+      setStep(4);
+    } catch (err) {
+      setScoreError(err instanceof Error ? err.message : "Failed to run quality score.");
+    } finally {
+      setIsScoring(false);
+    }
+  };
+
+  const handleReset = () => {
+    setPlannedContext(null);
+    setDataset(null);
+    setUseCloud(false);
+    setMaxReachedStep(1);
+    setQuestionnaire(INITIAL_QUESTIONNAIRE);
+    setBlueprint(null);
+    setEditedWeights(null);
+    setEditedRules(null);
+    setReport(null);
+    setUploadError(null);
+    setPlanError(null);
+    setScoreError(null);
+    setStep(1);
+  };
+
+  const isContextValid =
+    questionnaire.business_domain.trim().length > 0 &&
+    questionnaire.business_purpose.trim().length > 0;
+  const isBusy = isUploading || isSwitchingSheet || isPlanning || isScoring || isCleaning;
+
+
+  const help = useRef<HTMLDialogElement>(null);
+  const status = healthError ? "Server offline" : !health ? "Connecting…" : cloudEnabled ? "Cloud planning on" : "Local mode";
+  const pending = isUploading ? "Reading your dataset…" : isSwitchingSheet ? "Reading worksheet…" :
+    isPlanning ? "Creating the scoring blueprint…" : isScoring ? "Checking the dataset…" :
+    isCleaning ? (cleaned ? "Preparing download…" : "Cleaning and scoring…") : "";
+
+  const available = [
+    true, !!dataset && maxReachedStep >= 2,
+    !!blueprint && maxReachedStep >= 3 && isContextValid && planMatches,
+    !!report && maxReachedStep >= 4 && isContextValid && planMatches,
+  ];
+
+  return (
+    <>
+      <a className="skip-link" href="#workspace">Skip to workspace</a>
+      <header className="app-header container-page split">
+        <div className="brand">
+          <img src={mark} width="32" height="32" alt="DataGrade" />
+          <span aria-hidden="true">DataGrade</span>
+        </div>
+        <div className="tools">
+          <span role="status" className={"connection detail" + (cloudEnabled ? " cloud" : "")}>{status}</span>
+          <Button aria-haspopup="dialog" onClick={() => help.current?.showModal()}>Help</Button>
+        </div>
+      </header>
+      <StepBar step={step} available={available} busy={isBusy} onStep={navigate} />
+      <Dialog title="How DataGrade works" ref={help}>
+        <HelpContent health={health} unavailable={!!healthError}/>
+      </Dialog>
+
+      <span className="sr-only" role="status">{pending}</span>
+      <main id="workspace" ref={workspace} tabIndex={-1} className="container-page workspace">
+        {healthError && <Alert kind="error" action={<Button onClick={() => window.location.reload()}>Refresh this page</Button>}>
+          DataGrade can’t reach the server. Start the app and refresh this page.
+        </Alert>}
+        {dataset && (step === 2 || step === 3) && <div className="file-heading">
+          <FileContext name={dataset.filename} rows={dataset.row_count} columns={dataset.col_count}
+            sheet={dataset.selected_sheet ?? dataset.sheet_name} />
+          {!!dataset.warnings?.length && <Alert kind="caution">
+            Possible header shift. Confirm the column labels before using these results.
+          </Alert>}
+        </div>}
+        <div className="step-content" data-motion="m4" key={step}>
+        {step === 1 && (
+          <UploadStep
+            dataset={dataset}
+            isUploading={isUploading}
+            isSwitchingSheet={isSwitchingSheet}
+            error={uploadError}
+            onUpload={handleUpload}
+            health={health}
+            onSelectSheet={handleSelectSheet}
+            onContinue={() => {
+              setMaxReachedStep((prev) => Math.max(prev, 2));
+              navigate(2);
+            }}
+          />
+        )}
+
+        {step === 2 && dataset && (
+          <ContextStep
+            dataset={dataset}
+            questionnaire={questionnaire}
+            isPlanning={isPlanning}
+            cloudAvailable={cloudAvailable}
+            health={health}
+            useCloud={cloudEnabled}
+            onCloudChange={setUseCloud}
+            contextChanged={blueprint !== null && !planMatches}
+            error={planError}
+            onChange={setQuestionnaire}
+            onBack={() => navigate(1)}
+            onSubmit={handleGenerateBlueprint}
+          />
+        )}
+
+        {step === 3 && blueprint && editedWeights && editedRules && (
+          <BlueprintStep
+            blueprint={blueprint}
+            weights={editedWeights}
+            questionnaire={questionnaire}
+            rules={editedRules}
+            isScoring={isScoring}
+            error={scoreError}
+            onWeightsChange={(next) => { invalidateReport(); setEditedWeights(next); }}
+            onRulesChange={(next) => { invalidateReport(); setEditedRules(next); }}
+            onBack={() => navigate(2)}
+            onRunScore={handleRunScore}
+          />
+        )}
+
+        {step === 4 && report && dataset && (
+          <DashboardStep
+            key={report.run_id}
+            dataset={dataset}
+            original={report}
+            cleaned={cleaned}
+            onCleaned={next => next ? travel("m7", () => setCleaned(next)) : setCleaned(null)}
+            busy={isCleaning}
+            onBusy={setIsCleaning}
+            onBackToBlueprint={() => navigate(3)}
+            onAnalyzeNew={handleReset}
+          />
+        )}
+        </div>
+      </main>
+    </>
+  );
+}

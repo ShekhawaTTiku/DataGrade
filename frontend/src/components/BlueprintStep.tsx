@@ -1,0 +1,211 @@
+import { useRef, useState } from "react";
+import type { BlueprintResponse, ContextQuestionnaire, DimensionKey, DimensionWeights, SuggestedRules } from "../types";
+import { Button } from "./ui/Button";
+import { Alert, Disclosure, Ledger, RequestError } from "./ui/Controls";
+import { useListExpansion } from "./useListExpansion";
+
+interface BlueprintStepProps {
+  questionnaire?: ContextQuestionnaire;
+  blueprint: BlueprintResponse;
+  weights: DimensionWeights;
+  rules: SuggestedRules;
+  isScoring: boolean;
+  error: string | null;
+  onWeightsChange: (next: DimensionWeights) => void;
+  onRulesChange: (next: SuggestedRules) => void;
+  onBack: () => void;
+  onRunScore: () => void;
+}
+
+const DIMENSION_LABELS: { key: DimensionKey; label: string }[] = [
+  { key: "completeness", label: "Completeness" },
+  { key: "uniqueness", label: "Uniqueness" },
+  { key: "validity", label: "Validity" },
+  { key: "timeliness", label: "Timeliness" },
+  { key: "consistency", label: "Consistency" },
+  { key: "accuracy", label: "Accuracy" },
+];
+
+const GROUPS = [
+  { key: "validity_checks", title: "Validity" },
+  { key: "consistency_rules", title: "Consistency" },
+  { key: "accuracy_rules", title: "Accuracy" },
+] as const;
+
+function ruleLabel(rule: SuggestedRules[keyof SuggestedRules][number]) {
+  if ("expected_format" in rule) return rule.column + " is " + rule.expected_format.replace(/_/g, " ");
+  if ("left_col" in rule) return [rule.left_col, rule.operator, rule.right_col].join(" ");
+  if (rule.rule_type === "range") return rule.column + " (" + (rule.min_val ?? "−∞") + " to " + (rule.max_val ?? "∞") + ")";
+  return rule.column + " in " + (rule.allowed_values ?? []).join(", ");
+}
+
+export default function BlueprintStep({
+  blueprint, questionnaire,
+  weights,
+  rules,
+  isScoring,
+  error,
+  onWeightsChange,
+  onRulesChange,
+  onBack,
+  onRunScore,
+}: BlueprintStepProps) {
+  const [rulesExpanded, setRulesExpanded] = useState(false);
+  const scoreAction = useRef<HTMLButtonElement>(null);
+  const totalWeight = Number(
+    DIMENSION_LABELS.reduce((acc, d) => acc + (Number(weights[d.key]) || 0), 0).toFixed(2)
+  );
+  const isSumValid = totalWeight === 100;
+  const difference = Math.abs(totalWeight - 100);
+  const adjustment = `${totalWeight > 100 ? "Remove" : "Add"} ${difference.toFixed(2)} percentage point${difference === 1 ? "" : "s"}`;
+  const edited = DIMENSION_LABELS.some(({key}) => weights[key] !== blueprint.weights[key]);
+  const checks = GROUPS.flatMap(({key}) => [...rules[key]]);
+  const enabledRules = checks.filter((rule) => rule.enabled).length;
+  const local = blueprint.provider_used === "default_fallback";
+
+  const provider = local ? "Planned on this computer" : blueprint.provider_used === "gemini" ? "Planned by Gemini" : "Planned by Groq";
+  const ruleCounts: Record<DimensionKey, number> = {
+    completeness: 1, uniqueness: 1,
+    validity: rules.validity_checks.filter(rule => rule.enabled).length,
+    timeliness: questionnaire?.date_column && questionnaire.freshness !== "historical" ? 1 : 0,
+    consistency: rules.consistency_rules.filter(rule => rule.enabled).length,
+    accuracy: rules.accuracy_rules.filter(rule => rule.enabled).length,
+  };
+  const view = useListExpansion(checks.length, "rules");
+  const handleNormalize = () => {
+    const rawTotal = DIMENSION_LABELS.reduce((acc, d) => acc + Math.max(0, weights[d.key]), 0);
+    const next = { ...weights };
+    if (rawTotal <= 0) {
+      const equal = Number((100 / DIMENSION_LABELS.length).toFixed(2));
+      for (const d of DIMENSION_LABELS) next[d.key] = equal;
+    } else {
+      for (const d of DIMENSION_LABELS) {
+        next[d.key] = Number(((Math.max(0, weights[d.key]) / rawTotal) * 100).toFixed(2));
+      }
+    }
+    const sum = Object.values(next).reduce((a, b) => a + b, 0);
+    const diff = Number((100 - sum).toFixed(2));
+    if (diff !== 0) {
+      const largest = DIMENSION_LABELS.reduce((a, b) => (next[a.key] >= next[b.key] ? a : b));
+      next[largest.key] = Number(Math.max(0, next[largest.key] + diff).toFixed(2));
+    }
+    onWeightsChange(next);
+  };
+
+  const toggleRule = (group: keyof SuggestedRules, id: string) => {
+    onRulesChange({
+      ...rules,
+      [group]: rules[group].map((rule) => rule.id === id ? { ...rule, enabled: !rule.enabled } : rule),
+    });
+  };
+
+  const setWeight = (key: DimensionKey, value: string) => {
+    const next = Math.max(0, Math.min(100, Number(value) || 0));
+    onWeightsChange({ ...weights, [key]: Number(next.toFixed(2)) });
+  };
+
+
+  const active = (key:DimensionKey) => key === "validity" || ruleCounts[key] > 0;
+  return (
+    <fieldset disabled={isScoring} className="blueprint">
+      <legend className="sr-only">Scoring plan</legend>
+      <h1 tabIndex={-1}>{local ? "Local" : "AI"} scoring blueprint review</h1>
+      <p className="provenance"><strong>{provider}</strong>{!local && <> <span className="data">{blueprint.model_used}</span></>}</p>
+      {blueprint.fallback_triggered && blueprint.fallback_reason && (
+        <Alert kind="caution"><strong>Planning switched automatically.</strong> {blueprint.fallback_reason}</Alert>
+      )}
+      <p className="strategy">{blueprint.overall_strategy}</p>
+      <section className="weights">
+        <div className="split">
+          <h2 className="title">Dimension weights</h2>
+          <Button disabled={!edited} onClick={() => onWeightsChange({...blueprint.weights})}>Restore weights</Button>
+        </div>
+        <div className="weight-bar" aria-hidden="true">
+          {DIMENSION_LABELS.map(({key,label})=><div key={key} className="weight-part" style={{flexGrow:weights[key]}}>
+            <span className="weight-caption">
+              <span className="weight-name">{label}</span>
+              <span className="number">{weights[key]}%</span>
+            </span>
+            <span className={active(key) ? "weight-fill" : "weight-fill hatch"}/>
+          </div>)}
+        </div>
+        <p className="detail weight-note">Hatching marks dimensions with no active checks. Only assessed dimensions contribute to the final score.</p>
+        <Ledger label="Dimension weights" className="weight-ledger">
+          <thead><tr><th scope="col">Dimension</th><th scope="col">Adjust weight</th>
+            <th scope="col" className="numeric">Weight</th><th scope="col" className="numeric">Enabled rules</th></tr></thead>
+          <tbody>{DIMENSION_LABELS.map(({key,label}) =>
+            <tr key={key} className="interactive weight-row">
+              <th scope="row">
+                <label htmlFor={"weight-" + key}>{label}</label>
+                <p className="detail" id={"reason-" + key}>{blueprint.dimension_rationales[key]}</p>
+              </th>
+              <td><input type="range" min={0} max={100} step={0.01}
+                aria-label={label + " weight slider"} aria-valuetext={weights[key] + "%"} value={weights[key]}
+                onChange={e => setWeight(key, e.target.value)}/></td>
+              <td data-label="Weight">
+                <div className="percent">
+                  <input id={"weight-" + key} type="number" min={0} max={100} step={0.01}
+                    aria-label={label + " weight"} value={weights[key]} aria-describedby={"reason-" + key}
+                    onFocus={e=>e.currentTarget.select()} onChange={e => setWeight(key, e.target.value)}/>
+                  <span>%</span>
+                </div>
+              </td>
+              <td data-label="Enabled rules" className="numeric">
+                {key==="validity" && !ruleCounts.validity ? <span className="detail">Automatic</span> : <span className="number">{ruleCounts[key]}</span>}
+              </td>
+            </tr>)}</tbody>
+          <tfoot className="double-rule"><tr><th scope="row" colSpan={4}>
+            <div className="split weight-total">
+              <p role="status" aria-atomic="true">Total <span className="number">{totalWeight.toFixed(2)}%</span></p>
+              {!isSumValid && <div className="actions">
+                <p id="weight-reason" className="detail">{adjustment} to run the checks.</p>
+                <Button variant="secondary" onClick={()=>{
+                  handleNormalize();
+                  requestAnimationFrame(()=>scoreAction.current?.focus());
+                }}>Normalize weights</Button>
+              </div>}
+            </div>
+          </th></tr></tfoot>
+        </Ledger>
+      </section>
+      <Disclosure className="rules" disabled={isScoring} onToggle={e=>setRulesExpanded(e.currentTarget.open)}
+        title={<><span>Suggested rules (<span className="data">{checks.length}</span>)</span>
+          <span className="detail rule-count"><span className="data">{enabledRules}/{checks.length}</span> enabled</span></>}>
+        {rulesExpanded && <>
+          <p className="detail">{rules.validity_checks.some(rule => rule.enabled)
+            ? "Turn off checks that don’t fit this dataset."
+            : "Numeric and date columns will receive automatic type checks."}</p>
+          {view.toggle}
+          {checks.length ? <div {...view.listProps} role="region" aria-label="Suggested rules">
+            <Ledger label="Suggested rules" className="rule-ledger">
+              <thead><tr><th scope="col">Include</th><th scope="col">Column</th><th scope="col">Rule</th><th scope="col">Dimension</th></tr></thead>
+              {GROUPS.map(({key,title})=>rules[key].length ? <tbody key={key}>
+                {checks.length > 12 && <tr className="group-heading"><th scope="rowgroup" colSpan={4}>{title}</th></tr>}
+                {rules[key].map(rule=><tr className="interactive" key={rule.id}>
+                  <td data-label="Include"><label className="check-label">
+                    <input type="checkbox" checked={rule.enabled} onChange={()=>toggleRule(key,rule.id)}/>
+                    <span className="sr-only">{ruleLabel(rule)}</span>
+                  </label></td>
+                  <th data-label="Column" scope="row" className="data">{"left_col" in rule ? rule.left_col + ", " + rule.right_col : rule.column}</th>
+                  <td data-label="Rule"><span>{rule.description || ruleLabel(rule)}</span>
+                    {rule.description && rule.description !== ruleLabel(rule) && <span className="detail rule-test">{ruleLabel(rule)}</span>}</td>
+                  <td data-label="Dimension">{title}</td>
+                </tr>)}
+              </tbody> : null)}
+            </Ledger>
+          </div> : <Alert kind="note">The planner didn’t suggest any additional rules.</Alert>}
+        </>}
+      </Disclosure>
+      {error && <RequestError message={error}>Check your weights and rules before trying again.</RequestError>}
+      <div className="split step-actions">
+        <Button onClick={onBack}>Back to context</Button>
+        <div className="action-dock">
+          {isSumValid ? <span className="detail">DataGrade runs these checks locally.</span> :
+            <span className="detail">Weights must total 100%.</span>}
+          <Button ref={scoreAction} variant="primary" onClick={onRunScore} disabled={!isSumValid}
+            aria-describedby={!isSumValid ? "weight-reason" : undefined} busyLabel={isScoring ? "Scoring dataset…" : undefined}>Run quality checks</Button>
+        </div>
+      </div>
+    </fieldset>
+  );
+}
